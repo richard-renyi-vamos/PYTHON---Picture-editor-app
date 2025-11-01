@@ -1,0 +1,161 @@
+import tkinter as tk
+from tkinter import filedialog, ttk, messagebox
+from PIL import Image, ImageTk, ImageFilter
+
+# --- Global Variables for Image Handling ---
+original_image = None
+edited_image = None
+display_image = None
+image_path = ""
+
+# --- Core Functions ---
+
+def open_image():
+    """Opens a file dialog, loads the selected image, and displays it."""
+    global original_image, edited_image, display_image, image_path
+    
+    # 1. Open File Dialog
+    image_path = filedialog.askopenfilename(
+        title="Open Image File",
+        filetypes=[("Image Files", "*.jpg;*.jpeg;*.png;*.bmp")]
+    )
+    
+    if not image_path:
+        return
+        
+    try:
+        # 2. Load Image with Pillow
+        original_image = Image.open(image_path)
+        edited_image = original_image.copy() # Start with a copy for editing
+        
+        # 3. Prepare Image for Display
+        display_image = resize_for_display(edited_image, canvas)
+        
+        # 4. Display on Canvas
+        canvas.delete("all")
+        canvas.config(scrollregion=canvas.bbox("all"))
+        canvas.create_image(0, 0, anchor=tk.NW, image=display_image)
+        
+        # Enable the filter button
+        filter_button.config(state=tk.NORMAL)
+        save_button.config(state=tk.NORMAL)
+        status_label.config(text=f"Image loaded: {image_path.split('/')[-1]}")
+        
+    except Exception as e:
+        messagebox.showerror("Error", f"Failed to open image: {e}")
+
+def apply_sharpen_filter():
+    """Applies a sharpen filter to the current image."""
+    global edited_image, display_image
+    
+    if edited_image is None:
+        messagebox.showwarning("Warning", "Please open an image first.")
+        return
+        
+    try:
+        # 1. Apply the Filter using Pillow
+        edited_image = edited_image.filter(ImageFilter.SHARPEN)
+        
+        # 2. Update the Display
+        display_image = resize_for_display(edited_image, canvas)
+        canvas.create_image(0, 0, anchor=tk.NW, image=display_image)
+        status_label.config(text="Sharpen filter applied!")
+        
+    except Exception as e:
+        messagebox.showerror("Error", f"Filter failed: {e}")
+
+def save_image():
+    """Saves the currently edited image to a new file."""
+    global edited_image
+    
+    if edited_image is None:
+        messagebox.showwarning("Warning", "Nothing to save. Open and edit an image first.")
+        return
+        
+    # Open Save As dialog
+    save_path = filedialog.asksaveasfilename(
+        defaultextension=".png",
+        filetypes=[
+            ("PNG files", "*.png"),
+            ("JPEG files", "*.jpg"),
+            ("All files", "*.*")
+        ]
+    )
+    
+    if not save_path:
+        return
+        
+    try:
+        # Save the image using Pillow
+        edited_image.save(save_path)
+        messagebox.showinfo("Success", f"Image successfully saved to:\n{save_path}")
+        
+    except Exception as e:
+        messagebox.showerror("Error", f"Failed to save image: {e}")
+
+def resize_for_display(img, canvas_widget):
+    """Resizes a Pillow Image object to fit nicely on the Tkinter canvas."""
+    
+    # Get canvas dimensions
+    canvas_width = canvas_widget.winfo_width()
+    canvas_height = canvas_widget.winfo_height()
+    
+    # Simple aspect ratio fit
+    width, height = img.size
+    ratio = min(canvas_width / width, canvas_height / height)
+    
+    new_width = int(width * ratio)
+    new_height = int(height * ratio)
+    
+    # Ensure a minimum size if the canvas is small
+    if new_width == 0 or new_height == 0:
+        new_width = 300
+        new_height = 300 
+    
+    resized_img = img.resize((new_width, new_height), Image.LANCZOS)
+    return ImageTk.PhotoImage(resized_img)
+
+# --- Main Application Setup ---
+
+# Initialize the main window
+root = tk.Tk()
+root.title("Simple Python Image Editor")
+root.geometry("800x600")
+
+# Use a style for better appearance
+style = ttk.Style()
+style.theme_use('clam') 
+
+# 1. Control Frame (for buttons)
+control_frame = ttk.Frame(root, padding="10")
+control_frame.pack(side=tk.TOP, fill=tk.X)
+
+# Open Button
+open_button = ttk.Button(control_frame, text="🖼️ Open Image", command=open_image)
+open_button.pack(side=tk.LEFT, padx=5, pady=5)
+
+# Filter Button
+filter_button = ttk.Button(control_frame, text="✨ Apply Sharpen", command=apply_sharpen_filter, state=tk.DISABLED)
+filter_button.pack(side=tk.LEFT, padx=5, pady=5)
+
+# Save Button
+save_button = ttk.Button(control_frame, text="💾 Save Image", command=save_image, state=tk.DISABLED)
+save_button.pack(side=tk.LEFT, padx=5, pady=5)
+
+# 2. Canvas Frame (for image display)
+canvas_frame = ttk.Frame(root)
+canvas_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+# The Canvas where the image will be drawn
+canvas = tk.Canvas(canvas_frame, bg="gray", width=700, height=450)
+canvas.pack(fill=tk.BOTH, expand=True)
+
+# 3. Status Bar
+status_label = ttk.Label(root, text="Ready. Click 'Open Image' to begin.", relief=tk.SUNKEN, anchor=tk.W)
+status_label.pack(side=tk.BOTTOM, fill=tk.X)
+
+# This is necessary for the resize_for_display function to get proper dimensions on initial load
+root.update() 
+
+# Start the Tkinter event loop
+root.mainloop()
